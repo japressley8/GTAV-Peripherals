@@ -74,12 +74,14 @@ public:
 
     static float GetCurrentRPM(Vehicle handle);
     static void SetCurrentRPM(Vehicle handle, float value);
+    static float* GetCurrentRPMPtr(Vehicle handle);
     
     static float GetClutch(Vehicle handle);
     static void SetClutch(Vehicle handle, float value);
     
     static float GetThrottle(Vehicle handle);
     static void SetThrottle(Vehicle handle, float value);
+    static float* GetThrottlePtr(Vehicle handle);
 
     static float GetTurbo(Vehicle handle);
     static void SetTurbo(Vehicle handle, float value);
@@ -108,6 +110,7 @@ public:
    
     static float GetThrottleP(Vehicle handle);
     static void SetThrottleP(Vehicle handle, float value);
+    static float* GetThrottlePPtr(Vehicle handle);
     
     static float GetBrakeP(Vehicle handle);
     static void SetBrakeP(Vehicle handle, float value);

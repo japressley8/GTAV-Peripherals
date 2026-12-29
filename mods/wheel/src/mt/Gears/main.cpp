@@ -37,8 +37,17 @@ void resolveVersion() {
     // Version we *explicitly* support
     std::vector<int> exeVersionsSupp = findNextLowest(ExeVersionMap, exeVersion);
     if (exeVersionsSupp.empty() || exeVersionsSupp.size() == 1 && exeVersionsSupp[0] == -1) {
-        if (exeVersion.Build == 0 && (exeVersion.Minor == 2 || exeVersion.Minor == 5)) {
-            logger.Write(INFO, "Detected GTAVXR_SourceBaseline.exe (1.0.%d.0), targeting b3889 offsets.", exeVersion.Minor);
+        // GTAVXR_SourceBaseline.exe ships its own file version (1.0.2.0, 1.0.5.0,
+        // 1.1.1.0, ...) which does not match the ExeVersionMap of stock GTA V.
+        // All of these builds use the b3889 layout.
+        const bool isVxrBaseline =
+            exeVersion.FileMajor == 1 &&
+            exeVersion.Build == 0 &&
+            ((exeVersion.FileMinor == 0 && exeVersion.Minor >= 1) ||
+             (exeVersion.FileMinor == 1 && exeVersion.Minor == 1));
+        if (isVxrBaseline) {
+            logger.Write(INFO, "Detected GTAVXR_SourceBaseline.exe (%d.%d.%d.%d), targeting b3889 offsets.",
+                exeVersion.FileMajor, exeVersion.FileMinor, exeVersion.Minor, exeVersion.Build);
             MemoryPatcher::SetPatterns(G_VER_1_0_3889_0);
             VehicleExtensions::SetVersion(G_VER_1_0_3889_0);
             return;

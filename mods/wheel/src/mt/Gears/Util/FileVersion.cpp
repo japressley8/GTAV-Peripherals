@@ -46,14 +46,16 @@ SVersion getExeVersion(const std::string & exe) {
                             verInfo->dwFileVersionLS >> 0 & 0xffff
                         );
                         return { verInfo->dwFileVersionLS >> 16 & 0xffff,
-                                 verInfo->dwFileVersionLS >> 0 & 0xffff };
+                                 verInfo->dwFileVersionLS >> 0 & 0xffff,
+                                 verInfo->dwFileVersionMS >> 16 & 0xffff,
+                                 verInfo->dwFileVersionMS >> 0 & 0xffff };
                     }
                 }
             }
         }
     }
     logger.Write(ERROR, "File version detection failed");
-    return { 0, 0 };
+    return { 0, 0, 0, 0 };
 }
 
 SVersion getExeInfo() {

@@ -638,7 +638,16 @@ float VehicleExtensions::GetCurrentRPM(Vehicle handle) {
 
 void VehicleExtensions::SetCurrentRPM(Vehicle handle, float value) {
     if (currentRPMOffset == 0) return;
-    *reinterpret_cast<float *>(GetAddress(handle) + currentRPMOffset) = value;
+    auto address = GetAddress(handle);
+    if (!address) return;
+    *reinterpret_cast<float *>(address + currentRPMOffset) = value;
+}
+
+float* VehicleExtensions::GetCurrentRPMPtr(Vehicle handle) {
+    if (currentRPMOffset == 0) return nullptr;
+    auto address = GetAddress(handle);
+    if (!address) return nullptr;
+    return reinterpret_cast<float*>(address + currentRPMOffset);
 }
 
 float VehicleExtensions::GetClutch(Vehicle handle) {
@@ -663,7 +672,15 @@ float VehicleExtensions::GetThrottle(Vehicle handle) {
 void VehicleExtensions::SetThrottle(Vehicle handle, float value) {
     if (throttleOffset == 0) return;
     auto address = GetAddress(handle);
+    if (!address) return;
     *reinterpret_cast<float *>(address + throttleOffset) = value;
+}
+
+float* VehicleExtensions::GetThrottlePtr(Vehicle handle) {
+    if (throttleOffset == 0) return nullptr;
+    auto address = GetAddress(handle);
+    if (!address) return nullptr;
+    return reinterpret_cast<float*>(address + throttleOffset);
 }
 
 float VehicleExtensions::GetTurbo(Vehicle handle) {
@@ -771,7 +788,15 @@ float VehicleExtensions::GetThrottleP(Vehicle handle) {
 void VehicleExtensions::SetThrottleP(Vehicle handle, float value) {
     if (throttlePOffset == 0) return;
     auto address = GetAddress(handle);
+    if (!address) return;
     *reinterpret_cast<float *>(address + throttlePOffset) = value;
+}
+
+float* VehicleExtensions::GetThrottlePPtr(Vehicle handle) {
+    if (throttlePOffset == 0) return nullptr;
+    auto address = GetAddress(handle);
+    if (!address) return nullptr;
+    return reinterpret_cast<float*>(address + throttlePOffset);
 }
 
 float VehicleExtensions::GetBrakeP(Vehicle handle) {
