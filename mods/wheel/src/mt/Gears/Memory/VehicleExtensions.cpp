@@ -132,6 +132,10 @@ void VehicleExtensions::Init() {
     logger.Write(hoverTransformRatioLerpOffset == 0 ? WARN : DEBUG, "Hover Transform Ratio Offset: 0x%X", hoverTransformRatioLerpOffset);
 
     addr = mem::FindPattern("\x48\x85\xC0\x74\x3C\x8B\x80\x00\x00\x00\x00\xC1\xE8\x0F", "xxxxxxx????xxx");
+    if (addr == 0) {
+        addr = mem::FindPattern("\x48\x85\xC0\x74\x00\x8B\x80\x00\x00\x00\x00\xC1\xE8\x0F\xA8\x01\x74\x00\xF3\x0F\x10\x05",
+            "xxxx?xx????xxxxxx?xxxx");
+    }
     vehicleFlagsOffset = addr == 0 ? 0 : *(int*)(addr + 7);
     if (vehicleFlagsOffset == 0 && g_gameVersion >= G_VER_1_0_3889_0) {
         vehicleFlagsOffset = 0x218;
@@ -263,6 +267,10 @@ void VehicleExtensions::Init() {
 
     addr = mem::FindPattern("\x3C\x03\x0F\x85\x00\x00\x00\x00\x48\x8B\x41\x20\x48\x8B\x88",
                             "xxxx????xxxxxxx");
+    if (addr == 0) {
+        addr = mem::FindPattern("\x3C\x03\x0F\x85\x00\x00\x00\x00\x48\x8B\x41\x20\x4C\x8B\x80\x00\x00\x00\x00\x48\x8B\x81",
+                                "xxxx????xxxxxxx????xxx");
+    }
     handlingOffset = addr == 0 ? 0 : *(int*)(addr + 0x16);
     if (handlingOffset == 0 && g_gameVersion >= G_VER_1_0_3889_0) {
         handlingOffset = 0x938;
@@ -276,6 +284,29 @@ void VehicleExtensions::Init() {
 
     addr = mem::FindPattern("\x74\x0A\xF3\x0F\x11\xB3\x1C\x09\x00\x00\xEB\x25", "xxxxxx????xx");
     steeringAngleInputOffset = addr == 0 ? 0 : *(int*)(addr + 6);
+    steeringAngleOffset = addr == 0 ? 0 : *(int*)(addr + 6) + 8;
+    throttlePOffset = addr == 0 ? 0 : *(int*)(addr + 6) + 0x10;
+    brakePOffset = addr == 0 ? 0 : *(int*)(addr + 6) + 0x14;
+
+    if (steeringAngleInputOffset == 0) {
+        uintptr_t steerDyn = mem::FindPattern(
+            "\xF3\x0F\x10\x83\x00\x00\x00\x00\xF3\x0F\x11\x8B\x00\x00\x00\x00\xF3\x0F\x58\xC1",
+            "xxxx????xxxx????xxxx");
+        if (steerDyn != 0) {
+            steeringAngleInputOffset = *(int*)(steerDyn + 12);
+            steeringAngleOffset = steeringAngleInputOffset + 8;
+        }
+    }
+
+    if (throttlePOffset == 0) {
+        uintptr_t thrDyn = mem::FindPattern(
+            "\x0F\x87\x00\x00\x00\x00\xF3\x0F\x11\xB3\x00\x00\x00\x00",
+            "xx????xxxx????");
+        if (thrDyn != 0) {
+            throttlePOffset = *(int*)(thrDyn + 10);
+            brakePOffset = throttlePOffset + 4;
+        }
+    }
     
     // Fallback for b3889 / b3717+ if pattern fails
     if (steeringAngleInputOffset == 0 && g_gameVersion >= G_VER_1_0_3889_0) {
@@ -288,8 +319,6 @@ void VehicleExtensions::Init() {
         logger.Write(steeringAngleInputOffset == 0 ? WARN : DEBUG, "Steering Input Offset: 0x%X", steeringAngleInputOffset);
     }
 
-    steeringAngleOffset = addr == 0 ? 0 : *(int*)(addr + 6) + 8;
-    
     // Fallback for b3889 / b3717+ if pattern fails
     if (steeringAngleOffset == 0 && g_gameVersion >= G_VER_1_0_3889_0) {
         steeringAngleOffset = 0x9B4;
@@ -301,8 +330,6 @@ void VehicleExtensions::Init() {
         logger.Write(steeringAngleOffset == 0 ? WARN : DEBUG, "Steering Angle Offset: 0x%X", steeringAngleOffset);
     }
 
-    throttlePOffset = addr == 0 ? 0 : *(int*)(addr + 6) + 0x10;
-    
     // Fallback for b3889 / b3717+ if pattern fails
     if (throttlePOffset == 0 && g_gameVersion >= G_VER_1_0_3889_0) {
         throttlePOffset = 0x9BC;
@@ -314,8 +341,6 @@ void VehicleExtensions::Init() {
         logger.Write(throttlePOffset == 0 ? WARN : DEBUG, "ThrottleP Offset: 0x%X", throttlePOffset);
     }
 
-    brakePOffset = addr == 0 ? 0 : *(int*)(addr + 6) + 0x14;
-    
     // Fallback for b3889 / b3717+ if pattern fails
     if (brakePOffset == 0 && g_gameVersion >= G_VER_1_0_3889_0) {
         brakePOffset = 0x9C0;

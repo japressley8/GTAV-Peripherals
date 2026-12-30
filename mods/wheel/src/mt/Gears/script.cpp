@@ -1424,7 +1424,7 @@ void initWheel() {
 
 void update_steering() {
     bool isCar = g_vehData.mClass == VehicleClass::Car;
-    bool latestUnsupportedBuild = getGameVersion() > G_VER_1_0_3717_0;
+    bool latestUnsupportedBuild = !MemoryPatcher::SteeringControlAvailable;
     bool useWheel = g_controls.PrevInput == CarControls::Wheel;
     bool customSteering = g_settings.CustomSteering.Mode > 0 && !useWheel && !latestUnsupportedBuild;
     bool hasControl = PLAYER::IS_PLAYER_CONTROL_ON(g_player) && 

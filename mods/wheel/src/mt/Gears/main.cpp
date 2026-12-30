@@ -18,10 +18,24 @@
 #include <inc/main.h>
 #include <fmt/format.h>
 #include <Psapi.h>
+#include <algorithm>
+#include <cctype>
 #include <filesystem>
 #include <atomic>
 
 namespace fs = std::filesystem;
+
+namespace {
+bool isGtavxrRuntime() {
+    if (GetModuleHandleA("GTAVXRHost.dll") != nullptr) {
+        return true;
+    }
+    std::string exeName = Paths::GetRunningExecutableName();
+    std::transform(exeName.begin(), exeName.end(), exeName.begin(),
+        [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+    return exeName.rfind("gtavxr", 0) == 0;
+}
+}
 
 void resolveVersion() {
     int shvVersion = getGameVersion();
@@ -30,6 +44,16 @@ void resolveVersion() {
     // Also prints the other stuff, annoyingly.
     SVersion exeVersion = getExeInfo();
 
+    if (isGtavxrRuntime()) {
+        logger.Write(INFO, "Detected GTAVXR runtime (%s, host=%d, ls=%d.%d), targeting b3889 offsets.",
+            Paths::GetRunningExecutableName().c_str(),
+            GetModuleHandleA("GTAVXRHost.dll") != nullptr ? 1 : 0,
+            exeVersion.Minor, exeVersion.Build);
+        MemoryPatcher::SetPatterns(G_VER_1_0_3889_0);
+        VehicleExtensions::SetVersion(G_VER_1_0_3889_0);
+        return;
+    }
+
     if (shvVersion < G_VER_1_0_1604_0_STEAM) {
         logger.Write(WARN, "Outdated game version! Update your game.");
     }
@@ -37,12 +61,6 @@ void resolveVersion() {
     // Version we *explicitly* support
     std::vector<int> exeVersionsSupp = findNextLowest(ExeVersionMap, exeVersion);
     if (exeVersionsSupp.empty() || exeVersionsSupp.size() == 1 && exeVersionsSupp[0] == -1) {
-        if (exeVersion.Build == 0 && (exeVersion.Minor == 2 || exeVersion.Minor == 5)) {
-            logger.Write(INFO, "Detected GTAVXR_SourceBaseline.exe (1.0.%d.0), targeting b3889 offsets.", exeVersion.Minor);
-            MemoryPatcher::SetPatterns(G_VER_1_0_3889_0);
-            VehicleExtensions::SetVersion(G_VER_1_0_3889_0);
-            return;
-        }
         logger.Write(ERROR, "Failed to find a corresponding game version.");
         logger.Write(WARN, "    Using SHV API version [%s] (%d)", eGameVersionToString(shvVersion).c_str(), shvVersion);
         MemoryPatcher::SetPatterns(shvVersion);

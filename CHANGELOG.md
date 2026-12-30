@@ -2,6 +2,22 @@
 
 All notable changes to **GTAV Peripherals** are documented in this file.
 
+## [1.0.3] - 2026-12-30
+
+### Fixed
+- **GTAVXR v1.1.0 / v1.1.1 Compatibility**:
+  - Replaced hardcoded `GTAVXR_SourceBaseline.exe` PE `FileVersion` checks (`1.0.2.0` / `1.0.5.0`) with runtime-agnostic detection (`isGtavxrRuntime()`: detects `GTAVXRHost.dll` loaded or any `gtavxr*` executable prefix), fixing broken steering, pedals, handling, and FFB on GTAVXR `v1.1.0` (`1.1.0.0`), `v1.1.1` (`1.1.1.0`), and future GTAVXR releases.
+  - Raised the supported build ceiling from `G_VER_1_0_3717_0` to `G_VER_1_0_3889_0` and replaced hardcoded version checks in `script.cpp` and `WheelInput.cpp` with runtime capability checks (`!MemoryPatcher::SteeringControlAvailable`).
+  - Fixed missing `g_cameraEvent` handle cleanup in `gtavxr_wheel_recenter.dll` on `DLL_PROCESS_DETACH`.
+
+### Changed (Future-Proofing)
+- **Dynamic Machine-Code Replacement (`PatcherBytes::SetReplacementBuilder`)**:
+  - Wildcarded both 4-byte `CVehicle` steering displacements in the `steeringControl` pattern and `abs` pattern so patches self-adapt even if future GTA V builds shift `CVehicle` field offsets.
+- **Dynamic `CVehicle` Offset Scanning (`VehicleExtensions.cpp`)**:
+  - Added unique wildcarded dynamic pattern fallbacks for `vehicleFlagsOffset`, `handlingOffset`, `steeringAngleInputOffset`/`steeringAngleOffset`, and `throttlePOffset`/`brakePOffset` ahead of numeric fallbacks.
+- **Dynamic OpenXR Composition Layer Limit (`gtavxr_wheel_recenter.dll`)**:
+  - Queries `xrGetSystemProperties` (`graphicsProperties.maxLayerCount`, clamped safely to `16..64`) and gracefully skips appending the HUD quad if the runtime reports `XR_ERROR_LAYER_LIMIT_EXCEEDED (-17)` alongside iFruit XR 3D hand layers.
+
 ## [1.0.2] - 2026-12-27
 
 ### Fixed

@@ -4,7 +4,7 @@
         xmlns:local="clr-namespace:GTAVPeripheralsManager"
         xmlns:m="clr-namespace:GTAVPeripheralsManager.Models"
         xmlns:svc="clr-namespace:GTAVPeripheralsManager.Services"
-        Title="GTAV Peripherals Manager v1.0.2 — Unified DirectInput, Universal FFB &amp; OpenXR HUD"
+        Title="GTAV Peripherals Manager v1.0.3 — Unified DirectInput, Universal FFB &amp; OpenXR HUD"
         Width="1480" Height="940" MinWidth="1220" MinHeight="760"
         WindowStartupLocation="CenterScreen"
         PreviewKeyDown="Window_PreviewKeyDown"
@@ -29,7 +29,7 @@
                         <TextBlock Text="GTAV Peripherals" FontSize="17.5" FontWeight="Bold" Margin="0,0,8,0"/>
                         <Border Background="{DynamicResource TintBlueBg}" BorderBrush="{DynamicResource AccentBlue}"
                                 BorderThickness="1" CornerRadius="6" Padding="7,2" VerticalAlignment="Center">
-                            <TextBlock Text="v1.0.2" FontSize="10.5" FontWeight="Bold" Foreground="{DynamicResource AccentBlue}"/>
+                            <TextBlock Text="v1.0.3" FontSize="10.5" FontWeight="Bold" Foreground="{DynamicResource AccentBlue}"/>
                         </Border>
                     </StackPanel>
 

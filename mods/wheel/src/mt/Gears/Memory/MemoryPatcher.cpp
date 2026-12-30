@@ -14,6 +14,7 @@ const int maxAttempts = 4;
 int gearboxAttempts = 0;
 
 bool Error = false;
+bool SteeringControlAvailable = false;
 
 // When disabled, shift-up doesn't trigger.
 PatternInfo shiftUp;
@@ -65,6 +66,8 @@ PatternInfo throttleControl;
 Patcher ThrottleControlPatcher("Throttle: Throttle control", throttleControl);
 
 void SetPatterns(int version) {
+    SteeringControlAvailable = false;
+    SteeringControlPatcher.SetReplacementBuilder({});
     // Valid for 877 to 1290
     shiftUp = PatternInfo("\x66\x89\x13\xB8\x05\x00\x00\x00", "xxxxxxxx", 
         { 0x66, 0x89, 0x13 });
@@ -143,16 +146,19 @@ void SetPatterns(int version) {
     if (version >= G_VER_1_0_3889_0) {
         shiftDown = PatternInfo("\x66\x89\x13\x44\x89\x63\x68\xeb", "xxxxxxxx",
             { 0x66, 0x89, 0x13 });
-        abs = PatternInfo("\x0B\x45\xF0\x89\x86\x00\x02\x00\x00", "xxxxxxxxx",
+        abs = PatternInfo("\x0B\x45\xF0\x89\x86\x00\x02\x00\x00", "xxxxx??xx",
             { 0x0B, 0x45, 0xF0 });
         steeringControl = PatternInfo(
-            "\xF3\x0F\x10\x83\xB0\x09\x00\x00\xF3\x0F\x11\x8B\xAC\x09\x00\x00\xF3\x0F\x58\xC1",
-            "xxxxxxxxxxxxxxxxxxxx",
+            "\xF3\x0F\x10\x83\x00\x00\x00\x00\xF3\x0F\x11\x8B\x00\x00\x00\x00\xF3\x0F\x58\xC1",
+            "xxxx????xxxx????xxxx",
             std::vector<uint8_t>(20, 0));
-        SteeringControlPatcher.SetReplacement({
-            0xF3, 0x0F, 0x10, 0x83, 0xB0, 0x09, 0x00, 0x00,
-            0xF3, 0x0F, 0x58, 0x83, 0xAC, 0x09, 0x00, 0x00,
-            0x90, 0x90, 0x90, 0x90
+        SteeringControlPatcher.SetReplacementBuilder([](const uint8_t* orig, size_t len) -> std::vector<uint8_t> {
+            if (len < 20) return {};
+            return {
+                0xF3, 0x0F, 0x10, 0x83, orig[4], orig[5], orig[6], orig[7],
+                0xF3, 0x0F, 0x58, 0x83, orig[12], orig[13], orig[14], orig[15],
+                0x90, 0x90, 0x90, 0x90
+            };
         });
     }
 }
@@ -167,7 +173,9 @@ bool Test() {
     success &= 0 != ThrottlePatcher.Test();
     success &= 0 != BrakePatcher.Test();
     success &= 0 != SteeringAssistPatcher.Test();
-    success &= 0 != SteeringControlPatcher.Test();
+    uintptr_t steerCtrlAddr = SteeringControlPatcher.Test();
+    SteeringControlAvailable = (steerCtrlAddr != 0);
+    success &= SteeringControlAvailable;
     success &= 0 != ThrottleControlPatcher.Test();
     success &= 0 != AbsPatcher.Test();
     return success;

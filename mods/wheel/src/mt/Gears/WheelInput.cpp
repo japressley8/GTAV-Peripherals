@@ -13,6 +13,7 @@
 #include "Util/MiscEnums.h"
 #include "Util/UIUtils.h"
 
+#include "Memory/MemoryPatcher.hpp"
 #include "Memory/VehicleExtensions.hpp"
 #include "Memory/Offsets.hpp"
 #include "Memory/VehicleBone.h"
@@ -695,7 +696,7 @@ void WheelInput::DoSteering() {
     float effSteer = steerMult * steerValGamma;
 
     bool altInputs = hasAltInputs(g_playerVehicle);
-    bool latestUnsupportedBuild = getGameVersion() > G_VER_1_0_3717_0;
+    bool latestUnsupportedBuild = !MemoryPatcher::SteeringControlAvailable;
 
     if (latestUnsupportedBuild && g_vehData.mClass == VehicleClass::Car) {
         SetControlADZAlt(ControlVehicleMoveLeftRight,

@@ -122,7 +122,7 @@ public partial class App : Application
 
                 reloaded.Save(tempIni);
                 DirectInputBridge.PDI_EvalVehicleProfile(tempIni, (int)VehicleKind.Car, 0, 0, out var carEv);
-                Console.WriteLine($"GTAV_Peripherals.ini v1.0.2 round-trip + G920-only + DFGT + Embedded INI OK (valid={carEv.Valid})");
+                Console.WriteLine($"GTAV_Peripherals.ini v1.0.3 round-trip + G920-only + DFGT + Embedded INI OK (valid={carEv.Valid})");
             }
             finally
             {

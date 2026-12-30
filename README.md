@@ -37,7 +37,7 @@ Download the latest release from [**Releases**](https://github.com/japressley8/G
 1. **Recommended:** Run **`GTAV_Peripherals_Setup.exe`** (standalone single-file app — no .NET install required).
    - Connect your wheel / HOTAS, verify inputs on the **Devices & HUD** tab and vehicle visualizers, customize bindings (or keep the default T.Flight HOTAS One + Logitech G920 layout), and click **Package & Deploy ZIP** (or **Install Directly to GTA V Folder**).
    - The app also installs and registers the OpenXR HUD & Recenter layer automatically when VR mode is enabled.
-2. **Manual Install:** Extract **`GTAV_Peripherals_v1.0.0.zip`** into your GTA V root folder (requires [ScriptHookV](http://www.dev-c.com/gtav/scripthookv/)).
+2. **Manual Install:** Extract **`GTAV_Peripherals_v1.0.3.zip`** into your GTA V root folder (requires [ScriptHookV](http://www.dev-c.com/gtav/scripthookv/)).
 
 ---
 

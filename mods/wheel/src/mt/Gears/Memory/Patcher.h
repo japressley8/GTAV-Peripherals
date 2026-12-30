@@ -5,6 +5,7 @@
 #include "../Util/Strings.hpp"
 #include <Windows.h>
 #include <cstring>
+#include <functional>
 #include <string>
 #include <utility>
 
@@ -228,8 +229,13 @@ public:
         mReplacement = std::move(repl);
     }
 
+    void SetReplacementBuilder(std::function<std::vector<uint8_t>(const uint8_t*, size_t)> builder) {
+        mReplacementBuilder = std::move(builder);
+    }
+
 protected:
     std::vector<uint8_t> mReplacement;
+    std::function<std::vector<uint8_t>(const uint8_t*, size_t)> mReplacementBuilder;
 
     uintptr_t Apply() override {
         uintptr_t address;
@@ -249,9 +255,18 @@ protected:
 
         if (address) {
             std::memcpy(mPattern.Data.data(), reinterpret_cast<void*>(address), mPattern.Data.size());
-            bool ok = (mReplacement.size() == mPattern.Data.size())
-                ? WriteProtectedMemory(address, mReplacement.data(), mReplacement.size())
-                : FillProtectedMemory(address, 0x90, mPattern.Data.size());
+            bool ok = false;
+            if (mReplacementBuilder) {
+                std::vector<uint8_t> dynRepl = mReplacementBuilder(mPattern.Data.data(), mPattern.Data.size());
+                if (dynRepl.size() == mPattern.Data.size()) {
+                    ok = WriteProtectedMemory(address, dynRepl.data(), dynRepl.size());
+                }
+            }
+            if (!ok) {
+                ok = (mReplacement.size() == mPattern.Data.size())
+                    ? WriteProtectedMemory(address, mReplacement.data(), mReplacement.size())
+                    : FillProtectedMemory(address, 0x90, mPattern.Data.size());
+            }
             if (!ok) {
                 logger.Write(ERROR, "[Patch] [%s] VirtualProtect failed", mName.c_str());
                 return 0;

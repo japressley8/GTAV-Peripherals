@@ -41,8 +41,10 @@ constexpr XrResult XR_SUCCESS = 0;
 constexpr XrResult XR_ERROR_VALIDATION_FAILURE = -1;
 constexpr XrResult XR_ERROR_FUNCTION_UNSUPPORTED = -7;
 constexpr XrResult XR_ERROR_HANDLE_INVALID = -12;
+constexpr XrResult XR_ERROR_LAYER_LIMIT_EXCEEDED = -17;
 constexpr XrResult XR_ERROR_INITIALIZATION_FAILED = -38;
 constexpr int64_t XR_INFINITE_DURATION = 0x7fffffffffffffffLL;
+constexpr uint32_t kMaxSafeCompositionLayers = 16;
 
 inline bool XR_SUCCEEDED(XrResult r) { return r >= 0; }
 inline bool XR_FAILED(XrResult r) { return r < 0; }
@@ -78,6 +80,8 @@ struct XrFrameEndInfo {
     uint32_t layerCount; const XrCompositionLayerBaseHeader* const* layers;
 };
 
+constexpr int32_t XR_TYPE_SYSTEM_PROPERTIES = 5;
+constexpr uint32_t XR_MAX_SYSTEM_NAME_SIZE = 256;
 constexpr int32_t XR_TYPE_SWAPCHAIN_CREATE_INFO = 9;
 constexpr int32_t XR_TYPE_FRAME_END_INFO = 13;
 constexpr int32_t XR_TYPE_COMPOSITION_LAYER_QUAD = 36;
@@ -151,6 +155,25 @@ struct XrActionCreateInfo {
     uint32_t countSubactionPaths;
     const XrPath* subactionPaths;
     char localizedActionName[128];
+};
+
+struct XrSystemGraphicsProperties {
+    uint32_t maxSwapchainImageHeight;
+    uint32_t maxSwapchainImageWidth;
+    uint32_t maxLayerCount;
+};
+struct XrSystemTrackingProperties {
+    XrBool32 orientationTracking;
+    XrBool32 positionTracking;
+};
+struct XrSystemProperties {
+    int32_t type;
+    void* next;
+    uint64_t systemId;
+    uint32_t vendorId;
+    char systemName[XR_MAX_SYSTEM_NAME_SIZE];
+    XrSystemGraphicsProperties graphicsProperties;
+    XrSystemTrackingProperties trackingProperties;
 };
 
 struct XrSessionCreateInfo {
@@ -262,6 +285,7 @@ using PFN_xrCreateActionSet = XrResult(XRAPI_CALL*)(XrInstance, const XrActionSe
 using PFN_xrDestroyActionSet = XrResult(XRAPI_CALL*)(XrActionSet);
 using PFN_xrCreateAction = XrResult(XRAPI_CALL*)(XrActionSet, const XrActionCreateInfo*, XrAction*);
 using PFN_xrDestroyAction = XrResult(XRAPI_CALL*)(XrAction);
+using PFN_xrGetSystemProperties = XrResult(XRAPI_CALL*)(XrInstance, uint64_t, XrSystemProperties*);
 using PFN_xrCreateSession = XrResult(XRAPI_CALL*)(XrInstance, const XrSessionCreateInfo*, XrSession*);
 using PFN_xrDestroySession = XrResult(XRAPI_CALL*)(XrSession);
 using PFN_xrWaitFrame = XrResult(XRAPI_CALL*)(XrSession, const XrFrameWaitInfo*, XrFrameState*);
@@ -332,6 +356,7 @@ struct HudQuadState {
     bool initAttempted = false;
     bool ready = false;
     uint32_t lastSeq = 0;
+    uint32_t maxLayers = kMaxSafeCompositionLayers;
 
     // Cached GDI resources (created once, zero per-frame allocations inside xrEndFrame)
     HDC memDc = nullptr;
@@ -368,6 +393,7 @@ struct InstanceState {
     PFN_xrDestroyActionSet nextDestroyActionSet = nullptr;
     PFN_xrCreateAction nextCreateAction = nullptr;
     PFN_xrDestroyAction nextDestroyAction = nullptr;
+    PFN_xrGetSystemProperties nextGetSystemProperties = nullptr;
     PFN_xrCreateSession nextCreateSession = nullptr;
     PFN_xrDestroySession nextDestroySession = nullptr;
     PFN_xrWaitFrame nextWaitFrame = nullptr;
@@ -407,13 +433,15 @@ HANDLE GetCameraEvent() {
 }
 
 bool IsTargetExecutable() {
+    if (GetModuleHandleW(L"GTAVXRHost.dll") != nullptr) return true;
     wchar_t path[MAX_PATH]{};
     DWORD len = GetModuleFileNameW(nullptr, path, MAX_PATH);
     if (len == 0 || len >= MAX_PATH) return false;
     const wchar_t* base = wcsrchr(path, L'\\');
     base = base ? (base + 1) : path;
     return _wcsicmp(base, L"GTAVXR_SourceBaseline.exe") == 0 ||
-           _wcsicmp(base, L"GTA5.exe") == 0;
+           _wcsicmp(base, L"GTA5.exe") == 0 ||
+           _wcsnicmp(base, L"GTAVXR", 6) == 0;
 }
 
 InstanceState* FindInstanceLocked(XrInstance instance) {
@@ -680,16 +708,28 @@ XrResult XRAPI_CALL Layer_xrDestroyAction(XrAction action) {
 
 XrResult XRAPI_CALL Layer_xrCreateSession(XrInstance instance, const XrSessionCreateInfo* createInfo, XrSession* session) {
     PFN_xrCreateSession nextCreate = nullptr;
+    PFN_xrGetSystemProperties nextGetSysProps = nullptr;
     bool active = false;
     {
         std::lock_guard<std::mutex> lock(g_mutex);
         auto* inst = FindInstanceLocked(instance);
         if (!inst) return XR_ERROR_HANDLE_INVALID;
         nextCreate = inst->nextCreateSession;
+        nextGetSysProps = inst->nextGetSystemProperties;
         active = inst->active;
     }
     const XrResult res = nextCreate(instance, createInfo, session);
     if (XR_FAILED(res) || !active || !session) return res;
+
+    uint32_t detectedMaxLayers = kMaxSafeCompositionLayers;
+    if (nextGetSysProps && createInfo && createInfo->systemId != 0) {
+        XrSystemProperties sysProps{};
+        sysProps.type = XR_TYPE_SYSTEM_PROPERTIES;
+        if (XR_SUCCEEDED(nextGetSysProps(instance, createInfo->systemId, &sysProps)) &&
+            sysProps.graphicsProperties.maxLayerCount >= kMaxSafeCompositionLayers) {
+            detectedMaxLayers = (std::min)(sysProps.graphicsProperties.maxLayerCount, 64u);
+        }
+    }
 
     HANDLE ev = GetRecenterEvent();
     ID3D11Device* d3dDev = nullptr;
@@ -703,11 +743,12 @@ XrResult XRAPI_CALL Layer_xrCreateSession(XrInstance instance, const XrSessionCr
             cur = reinterpret_cast<const XrBaseInStructure*>(cur->next);
         }
     }
-    LayerLog("xrCreateSession ready (R3+L3 recenter + HUD quad, ev=%p, d3d11=%p)", ev, d3dDev);
+    LayerLog("xrCreateSession ready (R3+L3 recenter + HUD quad, ev=%p, d3d11=%p, maxLayers=%u)", ev, d3dDev, detectedMaxLayers);
 
     std::lock_guard<std::mutex> lock(g_mutex);
     SessionState state;
     state.instance = instance;
+    state.hud.maxLayers = detectedMaxLayers;
     if (d3dDev) {
         d3dDev->AddRef();
         d3dDev->GetImmediateContext(&state.hud.d3dCtx);
@@ -1146,6 +1187,10 @@ XrResult XRAPI_CALL Layer_xrEndFrame(XrSession session, const XrFrameEndInfo* fr
     quad.pose.position = {0.f, vOffset, -2.0f};
     quad.size = {0.60f * scale, 0.225f * scale};
 
+    if (frameEndInfo->layerCount >= sess->hud.maxLayers) {
+        return nextFn(session, frameEndInfo);
+    }
+
     std::vector<const XrCompositionLayerBaseHeader*> layers;
     if (frameEndInfo->layerCount > 0 && frameEndInfo->layers) {
         layers.assign(frameEndInfo->layers, frameEndInfo->layers + frameEndInfo->layerCount);
@@ -1155,7 +1200,11 @@ XrResult XRAPI_CALL Layer_xrEndFrame(XrSession session, const XrFrameEndInfo* fr
     XrFrameEndInfo modified = *frameEndInfo;
     modified.layerCount = static_cast<uint32_t>(layers.size());
     modified.layers = layers.data();
-    return nextFn(session, &modified);
+    XrResult endRes = nextFn(session, &modified);
+    if (endRes == XR_ERROR_LAYER_LIMIT_EXCEEDED) {
+        return nextFn(session, frameEndInfo);
+    }
+    return endRes;
 }
 
 XrResult XRAPI_CALL Layer_xrGetInstanceProcAddr(XrInstance instance, const char* name, PFN_xrVoidFunction* function) {
@@ -1222,6 +1271,7 @@ XrResult XRAPI_CALL Layer_xrCreateApiLayerInstance(const XrInstanceCreateInfo* i
         nextGipa(*instance, "xrDestroyActionSet", reinterpret_cast<PFN_xrVoidFunction*>(&st.nextDestroyActionSet));
         nextGipa(*instance, "xrCreateAction", reinterpret_cast<PFN_xrVoidFunction*>(&st.nextCreateAction));
         nextGipa(*instance, "xrDestroyAction", reinterpret_cast<PFN_xrVoidFunction*>(&st.nextDestroyAction));
+        nextGipa(*instance, "xrGetSystemProperties", reinterpret_cast<PFN_xrVoidFunction*>(&st.nextGetSystemProperties));
         nextGipa(*instance, "xrCreateSession", reinterpret_cast<PFN_xrVoidFunction*>(&st.nextCreateSession));
         nextGipa(*instance, "xrDestroySession", reinterpret_cast<PFN_xrVoidFunction*>(&st.nextDestroySession));
         nextGipa(*instance, "xrWaitFrame", reinterpret_cast<PFN_xrVoidFunction*>(&st.nextWaitFrame));
@@ -1282,6 +1332,10 @@ BOOL APIENTRY DllMain(HMODULE hModule, DWORD reason, LPVOID) {
         if (g_recenterEvent) {
             CloseHandle(g_recenterEvent);
             g_recenterEvent = nullptr;
+        }
+        if (g_cameraEvent) {
+            CloseHandle(g_cameraEvent);
+            g_cameraEvent = nullptr;
         }
     }
     return TRUE;

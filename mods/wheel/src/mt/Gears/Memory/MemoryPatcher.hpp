@@ -38,6 +38,7 @@ bool RestoreThrottle();
 bool RestoreThrottleControl();
 
 extern bool Error;
+extern bool SteeringControlAvailable;
 
 extern const int NumGearboxPatches;
 extern int NumGearboxPatched;
